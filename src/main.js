@@ -3,6 +3,7 @@ import { SPELLS, ELEMENTS, RULES, TYPES, ICONS, LEVELS, spellsFor } from './spel
 import { buildArena, trace, solidAt } from './arena.js';
 import { Fighter, Duel, AURA } from './duel.js';
 import { Opponent, randomLoadout } from './ai.js';
+import { firstLabel, actionOf, isHeld, openSettings, settingsOpen } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = THREE.MathUtils.clamp;
@@ -58,9 +59,18 @@ function drawMenu() {
   const ready = build.slots.some((s) => s && SPELLS[s.id].type === 'attack');
   $('fight').disabled = !ready;
   $('tip').textContent = ready ? 'Choose a slot, then a spell to put in it.' : 'You need at least one attack to win a fight.';
+  drawKeyLine();
   player.mage.setElements(build.elements);
   try { localStorage.setItem('duel-build', JSON.stringify(build)); } catch { /* storage is off */ }
 }
+
+function drawKeyLine() {
+  const k = (...codes) => codes.map((c) => `<kbd>${esc(c)}</kbd>`).join(' ');
+  $('keyLine').innerHTML = `Move ${k(...['forward', 'left', 'back', 'right'].map(firstLabel))} Aim ${k('Mouse')} Pick a spell ${k(...[1, 2, 3, 4, 5].map((n) => firstLabel(`spell${n}`)))} or ${k(firstLabel('next'))} Shoot ${k(firstLabel('shoot'))} Jump ${k(firstLabel('jump'))} Dash ${k(firstLabel('dash'))} Pause ${k('Esc')}`;
+}
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+$('openKeys').addEventListener('click', () => openSettings(() => { drawKeyLine(); $('openKeys').focus(); }));
+$('pauseKeys').addEventListener('click', () => openSettings(() => { drawHot(); $('again').focus(); }));
 
 $('menu').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -101,6 +111,10 @@ function toMenu() {
   drawMenu();
 }
 
+function drawHot() {
+  $('hot').innerHTML = player.loadout.map((s, i) => (s ? `<div style="${paint(s.element)}"><small>${esc(firstLabel(`spell${i + 1}`))}</small><em>${SPELLS[s.id].cost}</em>${ICONS[s.id]}${SPELLS[s.id].name}<s></s></div>` : '<div style="--c:#8b97a8;--on:#fff">Empty</div>')).join('');
+}
+
 function startFight() {
   duel.clear();
   player.reset(6, 17, Math.PI + 0.33); enemy.reset(-6, -17, 0.33);
@@ -110,10 +124,11 @@ function startFight() {
   enemy.mage.setElements(r.elements);
   ai = new Opponent(enemy, duel, LEVELS[build.level]);
   $('foeName').textContent = `${r.elements.map((e) => ELEMENTS[e].name).join(' and ')} mage`;
-  $('hot').innerHTML = player.loadout.map((s, i) => (s ? `<div style="${paint(s.element)}"><small>${i + 1}</small><em>${SPELLS[s.id].cost}</em>${ICONS[s.id]}${SPELLS[s.id].name}<s></s></div>` : '<div style="--c:#8b97a8;--on:#fff">Empty</div>')).join('');
+  drawHot();
   $('floats').textContent = '';
   floats.length = 0;
   $('menu').hidden = true; $('hud').hidden = false; $('over').hidden = true;
+  chosen = Math.max(0, player.loadout.findIndex(Boolean));
   pitch = -0.05; countdown = 2.2; endWait = 0; mode = 'fight';
   lock();
 }
@@ -161,23 +176,48 @@ document.addEventListener('mousemove', (e) => {
 });
 document.addEventListener('mouseleave', () => { edge = 0; });
 $('view').addEventListener('mousedown', (e) => {
-  if (mode !== 'fight' || e.button) return;
+  if (mode !== 'fight') return;
+  e.preventDefault();
   if (!locked) lock();
-  keys.add('Click');
+  press(`Mouse${e.button}`);
 });
-addEventListener('mouseup', () => keys.delete('Click'));
+addEventListener('mouseup', (e) => keys.delete(`Mouse${e.button}`));
 addEventListener('keydown', (e) => {
+  if (settingsOpen()) return;
   if (mode === 'paused' && e.code === 'Escape' && !e.repeat) { $('again').click(); return; }
   if (mode !== 'fight') return;
   if (e.code === 'Escape') { pause(); return; }
   if (e.ctrlKey || e.metaKey) return;
-  if (/^(Space|Arrow|Tab|Digit|Key|Shift)/.test(e.code)) e.preventDefault();
-  if (!e.repeat && countdown <= 0) {
-    if (e.code === 'Space') player.jump();
-    if (e.code.startsWith('Shift')) { steer(); player.tryDash(); }
-  }
-  keys.add(e.code);
+  if (actionOf(e.code) || /^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault();
+  if (!e.repeat) press(e.code);
 });
+// The spell in your hand. Left click shoots it.
+let chosen = 0;
+function step(by) {
+  do chosen = (chosen + by + RULES.slots) % RULES.slots; while (!player.loadout[chosen]);
+}
+// One notch per spell. Touchpads send a stream of tiny scrolls, so those are added up.
+let rolled = 0, rolledAt = 0;
+addEventListener('wheel', (e) => {
+  if (mode !== 'fight' || settingsOpen()) return;
+  e.preventDefault();
+  if (e.timeStamp - rolledAt > 200 || Math.sign(rolled) !== Math.sign(e.deltaY)) rolled = 0;
+  rolledAt = e.timeStamp;
+  rolled += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+  if (Math.abs(rolled) < 50) return;
+  rolled = 0;
+  press(e.deltaY > 0 ? 'WheelDown' : 'WheelUp');
+}, { passive: false });
+function press(code) {
+  const a = actionOf(code);
+  if (!code.startsWith('Wheel')) keys.add(code);
+  if (a?.startsWith('spell') && player.loadout[a.at(-1) - 1]) chosen = a.at(-1) - 1;
+  if (a === 'next') step(1);
+  if (a === 'prev') step(-1);
+  if (countdown > 0 || duel.over) return;
+  if (a === 'jump') player.jump();
+  if (a === 'dash') { steer(); player.tryDash(); }
+}
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); pause(); });
 
@@ -185,16 +225,16 @@ const forward = new THREE.Vector3(), right = new THREE.Vector3();
 function steer() {
   forward.set(Math.sin(player.yaw), 0, Math.cos(player.yaw));
   right.set(-forward.z, 0, forward.x);
-  const on = (a) => (keys.has(a) ? 1 : 0);
-  player.wish.set(0, 0, 0).addScaledVector(forward, on('KeyW') - on('KeyS')).addScaledVector(right, on('KeyD') - on('KeyA'));
+  const on = (a) => (isHeld(keys, a) ? 1 : 0);
+  player.wish.set(0, 0, 0).addScaledVector(forward, on('forward') - on('back')).addScaledVector(right, on('right') - on('left'));
 }
 
 function control(dt) {
-  const on = (a) => (keys.has(a) ? 1 : 0);
+  const on = (c) => (keys.has(c) && !actionOf(c) ? 1 : 0); // arrow keys turn you unless you gave them a job
   player.yaw -= (on('ArrowRight') - on('ArrowLeft') + edge) * 2.2 * dt;
   pitch = clamp(pitch + (on('ArrowUp') - on('ArrowDown')) * 1.2 * dt, -0.75, 0.6);
   steer();
-  for (let i = 0; i < RULES.slots; i++) if (keys.has(`Digit${i + 1}`) || keys.has(`Numpad${i + 1}`) || (i === 0 && keys.has('Click'))) player.cast(i);
+  if (isHeld(keys, 'shoot')) player.cast(chosen);
 }
 
 // ---- camera ----
@@ -266,10 +306,12 @@ function drawHud() {
   scale('myMana', player.mana / RULES.mana);
   $('myHpText').textContent = `${Math.ceil(player.hp)} health${player.barrier ? ` + ${Math.ceil(player.barrier.left)} barrier` : ''}`;
   $('myManaText').textContent = `${Math.floor(player.mana)} mana`;
+  if (!player.casting) player.mage.orb.material.color.set(ELEMENTS[player.loadout[chosen].element].color);
   setHtml($('myFx'), chips(player)); setHtml($('foeFx'), chips(enemy));
   [...$('hot').children].forEach((el, i) => {
     const s = player.loadout[i];
     if (!s) return;
+    el.classList.toggle('on', i === chosen);
     el.classList.toggle('low', player.mana < SPELLS[s.id].cost);
     el.lastChild.style.transform = `scaleY(${player.cooldowns[i] / SPELLS[s.id].cooldown})`;
   });

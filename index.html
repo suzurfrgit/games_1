@@ -27,7 +27,7 @@
 </div>
 
 <main id="menu">
-  <h1>Elemental duel</h1>
+  <div class="top"><h1>Elemental duel</h1><button id="openKeys">Key settings</button></div>
   <h2>Pick up to two elements</h2>
   <div id="els"></div>
   <h2>Your five spells</h2>
@@ -39,12 +39,19 @@
     <div id="levels" role="group" aria-label="Opponent difficulty"></div>
     <button id="fight">Fight</button>
   </div>
-  <p class="keys">Move <kbd>WASD</kbd> Aim <kbd>mouse</kbd> Cast <kbd>1</kbd>–<kbd>5</kbd> or click for slot 1. Jump <kbd>Space</kbd> Dash <kbd>Shift</kbd> Pause <kbd>Esc</kbd></p>
+  <p class="keys" id="keyLine"></p>
 </main>
 
 <div id="over" hidden><div>
   <h1 id="overTitle"></h1><p id="overText"></p>
-  <button id="again">Fight again</button><button id="change" class="plain">Change spells</button>
+  <button id="again">Fight again</button><button id="change" class="plain">Change spells</button><button id="pauseKeys" class="plain">Key settings</button>
+</div></div>
+
+<div id="settings" role="dialog" aria-modal="true" aria-labelledby="keyTitle" hidden><div>
+  <h1 id="keyTitle">Key settings</h1>
+  <p id="keyTip" role="status"></p>
+  <div id="keyList"></div>
+  <div class="ends"><button id="keyReset">Reset all</button><button id="keyDone">Done</button></div>
 </div></div>
 
 <script type="module" src="src/main.js"></script>

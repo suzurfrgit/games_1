@@ -30,7 +30,7 @@ kbd{font:800 14px Nunito,sans-serif;background:var(--sky);border-radius:5px;padd
 #book svg{color:var(--c2)}
 #book b{display:block;font-weight:800;font-size:15px}
 #book button.used{background:var(--sky);border-color:var(--c)}
-.go{display:flex;gap:10px;margin:8px -28px 0;padding:12px 28px;position:sticky;bottom:0;background:var(--paper);border-top:2px solid var(--line)}
+.go{display:flex;gap:10px;margin:8px -28px 0;padding:12px 28px;position:sticky;bottom:-26px;background:var(--paper);border-top:2px solid var(--line)}
 #levels{grid-template-columns:repeat(3,minmax(0,1fr));flex:1}
 #levels button[aria-pressed=true]{background:var(--sky);border-color:var(--ink)}
 #fight,#again{background:var(--go);border-color:var(--go);color:#fff;font-size:22px;padding:8px 34px}
@@ -49,10 +49,11 @@ kbd{font:800 14px Nunito,sans-serif;background:var(--sky);border-radius:5px;padd
 .me{position:absolute;bottom:16px;left:50%;translate:-50%;width:min(480px,94vw)}
 .chips{display:flex;gap:6px;justify-content:center;min-height:28px;margin:5px 0;flex-wrap:wrap}
 .chips span{font-size:13px;font-weight:800;color:#fff;background:var(--c);border-radius:6px;padding:3px 8px}
-#hot{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:8px}
+#hot{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:18px}
 #hot div{position:relative;height:76px;border-radius:12px;background:var(--c);color:var(--on);display:grid;justify-items:center;align-content:center;font:800 13px/1.1 Nunito,sans-serif;text-align:center;overflow:hidden;padding:2px}
+#hot div{transition:translate .1s}#hot div.on{translate:0 -10px;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 #hot div.low{filter:saturate(.25) brightness(.8)}
-#hot small{position:absolute;top:3px;left:7px;font-size:14px}#hot em{position:absolute;top:3px;right:7px;font-style:normal;font-size:13px}
+#hot small{position:absolute;top:3px;left:7px;font-size:14px;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hot em{position:absolute;top:3px;right:7px;font-style:normal;font-size:13px}
 #hot s{position:absolute;inset:0;background:#16264ab0;transform-origin:50% 100%;transform:scaleY(0)}
 #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 1.5px var(--ink),inset 0 0 0 1.5px var(--ink)}
 #cross::after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--ink)}
@@ -60,12 +61,22 @@ kbd{font:800 14px Nunito,sans-serif;background:var(--sky);border-radius:5px;padd
 #floats b{position:absolute;font:400 26px "Lilita One",sans-serif;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;translate:-50% -50%;white-space:nowrap}
 #note{position:absolute;top:27%;width:100%;text-align:center;font-size:46px;margin:0;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill}
 #dark{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .35s;background:radial-gradient(circle at 50% 55%,#0d082055 0,#0d0820e6 45%,#0d0820 75%)}
+.top{display:flex;justify-content:space-between;align-items:start;gap:12px}#openKeys{flex:none}
+#settings{position:fixed;inset:0;display:grid;place-items:center;background:#16264a99;padding:12px}
+#settings>div{background:var(--paper);border-radius:20px;padding:24px 28px;width:min(520px,100%);max-height:100%;overflow-y:auto}
+#settings h1{font-size:32px;margin-bottom:6px}#keyTip{margin:0 0 12px;min-height:23px}
+#keyList{display:grid;grid-template-columns:minmax(0,1.1fr) repeat(2,minmax(0,1fr));gap:4px 8px;align-items:center}
+#keyList button{font:800 15px Nunito,sans-serif;min-height:36px;padding:3px 6px}
+#keyList .none{color:#5d6b85;font-weight:600}
+#keyList .wait{background:var(--ink);border-color:var(--ink);color:#fff}
+.ends{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+#keyDone{background:var(--go);border-color:var(--go);color:#fff;font-size:20px;padding:6px 34px}
 #over{position:fixed;inset:0;display:grid;place-items:center;background:#d3eafc99}
 #over>div{background:var(--paper);border-radius:20px;padding:30px 36px;text-align:center;max-width:92vw}
 #over button{margin:4px}
 #over .plain{font-size:18px;min-height:52px}
 @media(max-width:820px){
  #menu{inset:auto 0 0;width:auto;height:72dvh;padding:18px 16px}
- h1{font-size:32px}.go{flex-wrap:wrap;margin-inline:-16px;padding-inline:16px}#fight{flex:1}
+ h1{font-size:32px}.go{flex-wrap:wrap;margin-inline:-16px;padding-inline:16px;bottom:-18px}#fight{flex:1}
 }
 @media(max-width:520px){#els button{font-size:14px}#book{grid-template-columns:minmax(0,1fr)}#slots button{font-size:13px;overflow-wrap:anywhere}}
