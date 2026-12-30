@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Elemental duel</title>
+<meta name="claude:search" content="A 3D third-person magic fighting game. The player picks up to two elements (fire, water, plant, light, shadow), fills five spell slots with attacks, curses, power-ups and barriers, then aims and shoots at a computer-controlled mage on a round floating stone arena under a pale blue sky. An arena shooter or wizard duel prototype for keyboard and mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="dark" aria-hidden="true"></div>
+
+<div id="hud" hidden>
+  <div class="foe"><b id="foeName">Opponent</b><div class="bar"><i id="foeHp"></i><u id="foeBar"></u></div><div class="chips" id="foeFx"></div></div>
+  <div id="cross" aria-hidden="true"></div>
+  <div id="floats" aria-hidden="true"></div>
+  <p id="note" role="status"></p>
+  <div class="me">
+    <div class="chips" id="myFx"></div>
+    <div class="bar"><i id="myHp"></i><u id="myBar"></u><span id="myHpText"></span></div>
+    <div class="bar mana"><i id="myMana"></i><span id="myManaText"></span></div>
+    <div id="hot"></div>
+  </div>
+</div>
+
+<main id="menu">
+  <h1>Elemental duel</h1>
+  <h2>Pick up to two elements</h2>
+  <div id="els"></div>
+  <h2>Your five spells</h2>
+  <div id="slots"></div>
+  <p class="tip" id="tip">Choose a slot, then a spell to put in it.</p>
+  <div id="tabs"></div>
+  <div id="book"></div>
+  <div class="go">
+    <div id="levels" role="group" aria-label="Opponent difficulty"></div>
+    <button id="fight">Fight</button>
+  </div>
+  <p class="keys">Move <kbd>WASD</kbd> Aim <kbd>mouse</kbd> Cast <kbd>1</kbd>–<kbd>5</kbd> or click for slot 1. Jump <kbd>Space</kbd> Dash <kbd>Shift</kbd> Pause <kbd>Esc</kbd></p>
+</main>
+
+<div id="over" hidden><div>
+  <h1 id="overTitle"></h1><p id="overText"></p>
+  <button id="again">Fight again</button><button id="change" class="plain">Change spells</button>
+</div></div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
