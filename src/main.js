@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPELLS, ELEMENTS, RULES, TYPES, ICONS, LEVELS, spellsFor } from './spells.js';
+import { SPELLS, ELEMENTS, RULES, TYPES, ICONS, LEVELS, BURN, spellsFor, spellOf } from './spells.js';
 import { buildArena, trace, solidAt } from './arena.js';
 import { Fighter, Duel, AURA } from './duel.js';
 import { Opponent, randomLoadout } from './ai.js';
@@ -12,13 +12,14 @@ const clamp = THREE.MathUtils.clamp;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-const SKY = new THREE.Color('#d3eafc'), NIGHT = new THREE.Color('#0d0820'), WHITE = new THREE.Color('#ffffff');
+const SKY = new THREE.Color('#d3eafc'), NIGHT = new THREE.Color('#0d0820');
 scene.background = SKY.clone();
-scene.fog = new THREE.Fog(SKY.clone(), 60, 190);
+scene.fog = new THREE.Fog(SKY.clone(), 50, 210);
 const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 260);
-scene.add(new THREE.HemisphereLight('#ffffff', '#b9c9dd', 1.7));
-const sun = new THREE.DirectionalLight('#fff4dc', 2.3);
+scene.add(new THREE.HemisphereLight('#ffffff', '#9fb4d0', 1.45));
+const sun = new THREE.DirectionalLight('#fff1d6', 1.95);
 sun.position.set(16, 30, 12);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -26,7 +27,7 @@ Object.assign(sun.shadow.camera, { left: -27, right: 27, top: 27, bottom: -27, f
 sun.shadow.bias = -0.0005;
 sun.shadow.normalBias = 0.08;
 scene.add(sun);
-const clouds = buildArena(scene);
+const skies = buildArena(scene);
 
 const player = new Fighter('hat', 'You'), enemy = new Fighter('hood', 'Opponent');
 const duel = new Duel(scene, player, enemy);
@@ -34,7 +35,7 @@ let ai = null, mode = 'menu', pitch = 0, countdown = 0, clock = 0, endWait = 0;
 
 // ---- pick screen ----
 const START = { elements: ['fire', 'water'], level: 'normal', slots: [
-  { id: 'weak', element: 'fire' }, { id: 'medium', element: 'fire' }, { id: 'strong', element: 'water' }, { id: 'slow', element: 'water' }, { id: 'barrier2', element: 'water' }] };
+  { id: 'weak', element: 'fire' }, { id: 'ignite', element: 'fire' }, { id: 'wave2', element: 'water' }, { id: 'bind', element: 'water' }, { id: 'barrier2', element: 'water' }] };
 let build = structuredClone(START), slot = 0, tab = 'fire';
 try {
   const s = JSON.parse(localStorage.getItem('duel-build'));
@@ -48,13 +49,14 @@ const paint = (el) => `--c:${ELEMENTS[el].color};--c2:${ELEMENTS[el].dark};--on:
 function drawMenu() {
   $('els').innerHTML = Object.entries(ELEMENTS).map(([id, e]) => `<button id="el-${id}" data-el="${id}" style="${paint(id)}" aria-pressed="${build.elements.includes(id)}">${e.name}</button>`).join('');
   $('slots').innerHTML = build.slots.map((s, i) => s
-    ? `<button id="slot-${i}" data-slot="${i}" class="full" style="${paint(s.element)}" aria-pressed="${i === slot}"><small>${i + 1}</small>${ICONS[s.id]}${SPELLS[s.id].name}</button>`
+    ? `<button id="slot-${i}" data-slot="${i}" class="full" style="${paint(s.element)}" aria-pressed="${i === slot}"><small>${i + 1}</small>${ICONS[s.id]}${spellOf(s.id, s.element).name}</button>`
     : `<button id="slot-${i}" data-slot="${i}" aria-pressed="${i === slot}"><small>${i + 1}</small>Empty</button>`).join('');
   $('tabs').innerHTML = build.elements.map((e) => `<button id="tab-${e}" data-tab="${e}" aria-pressed="${e === tab}">${ELEMENTS[e].name} spells</button>`).join('');
   $('book').innerHTML = spellsFor(tab).map((id) => {
-    const s = SPELLS[id], used = build.slots.some((x) => x && x.id === id && x.element === tab);
+    const s = spellOf(id, tab), used = build.slots.some((x) => x && x.id === id && x.element === tab);
     return `<button id="spell-${id}" data-spell="${id}" class="${used ? 'used' : ''}" style="${paint(tab)}">${ICONS[id]}<span><b>${s.name}</b>${TYPES[s.type]}, ${s.cost} mana. ${s.text}</span></button>`;
   }).join('');
+  $('strong').textContent = `${ELEMENTS[tab].name} attacks do 60% more damage to ${ELEMENTS[ELEMENTS[tab].strong].name} barriers.`;
   $('levels').innerHTML = Object.entries(LEVELS).map(([id, l]) => `<button id="level-${id}" data-level="${id}" aria-pressed="${id === build.level}">${l.name}</button>`).join('');
   const ready = build.slots.some((s) => s && SPELLS[s.id].type === 'attack');
   $('fight').disabled = !ready;
@@ -112,7 +114,7 @@ function toMenu() {
 }
 
 function drawHot() {
-  $('hot').innerHTML = player.loadout.map((s, i) => (s ? `<div style="${paint(s.element)}"><small>${esc(firstLabel(`spell${i + 1}`))}</small><em>${SPELLS[s.id].cost}</em>${ICONS[s.id]}${SPELLS[s.id].name}<s></s></div>` : '<div style="--c:#8b97a8;--on:#fff">Empty</div>')).join('');
+  $('hot').innerHTML = player.loadout.map((s, i) => (s ? `<div style="${paint(s.element)}"><small>${esc(firstLabel(`spell${i + 1}`))}</small><em>${SPELLS[s.id].cost}</em>${ICONS[s.id]}${spellOf(s.id, s.element).name}<s></s></div>` : '<div style="--c:#8b97a8;--on:#fff">Empty</div>')).join('');
 }
 
 function startFight() {
@@ -238,6 +240,7 @@ function control(dt) {
 }
 
 // ---- camera ----
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const look = new THREE.Vector3();
 function followCamera() {
   look.set(Math.sin(player.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(player.yaw) * Math.cos(pitch));
@@ -256,7 +259,8 @@ function followCamera() {
   // What is under the crosshair? Skip the stretch between the camera and the player.
   const t = trace(camera.position.clone().addScaledVector(look, d + 0.3), look, 60, enemy.hp > 0 ? enemy : null);
   player.aim.copy(t.point);
-  $('cross').classList.toggle('on', t.hit === 'fighter');
+  $('cross').classList.toggle('on', t.hit === 'fighter' && !player.has('blackout'));
+  if (duel.shake > 0 && !calm) camera.position.add(new THREE.Vector3().randomDirection().multiplyScalar(duel.shake * 0.16));
 }
 function menuCamera(time) {
   const a = Math.sin(time * 0.25) * 0.5;
@@ -278,6 +282,7 @@ function frameView() {
 // ---- on-screen info ----
 const floats = [];
 duel.onHit = ({ target, label, amount, blocked, color }) => {
+  if (target === enemy && player.has('blackout')) return;
   const el = document.createElement('b');
   el.textContent = label;
   if (amount) { el.style.fontSize = `${22 + Math.min(26, amount * 0.7)}px`; el.style.color = target === player ? '#ff9c94' : '#fff3b0'; }
@@ -297,7 +302,7 @@ function drawFloats(dt) {
     f.el.style.opacity = Math.min(1, (1 - f.t) * 2.5);
   }
 }
-const chips = (f) => Object.keys(AURA).filter((id) => f.has(id)).map((id) => `<span style="--c:${{ haste: '#9a6b00', heal: '#23803a', power: '#c24d10' }[id] || AURA[id]}">${SPELLS[id].name} ${Math.ceil(f.effects[id])}s</span>`).join('');
+const chips = (f) => Object.keys(AURA).filter((id) => f.has(id)).map((id) => `<span style="--c:${AURA[id]}">${id === 'burn' ? BURN.name : f.info[id] ? spellOf(id, f.info[id].element).name : SPELLS[id].name} ${Math.ceil(f.effects[id])}s</span>`).join('');
 const setHtml = (el, v) => { if (el.dataset.v !== v) { el.dataset.v = v; el.innerHTML = v; } };
 const scale = (id, v) => { $(id).style.transform = `scaleX(${clamp(v, 0, 1)})`; };
 function drawHud() {
@@ -313,7 +318,7 @@ function drawHud() {
     if (!s) return;
     el.classList.toggle('on', i === chosen);
     el.classList.toggle('low', player.mana < SPELLS[s.id].cost);
-    el.lastChild.style.transform = `scaleY(${player.cooldowns[i] / SPELLS[s.id].cooldown})`;
+    el.lastChild.style.transform = `scaleY(${Math.min(1, player.cooldowns[i] / SPELLS[s.id].cooldown)})`;
   });
   $('note').textContent = countdown > 0.7 ? 'Ready' : duel.time < 0.6 ? 'Duel!' : '';
 }
@@ -348,13 +353,18 @@ function frame(now) {
   frameView();
   // Darkness curse: the world closes in around you
   gloom += ((mode !== 'menu' && player.has('blind') ? 1 : 0) - gloom) * Math.min(1, dt * 5);
-  scene.fog.near = 60 - 59 * gloom; scene.fog.far = 190 - 180 * gloom;
+  scene.fog.near = 50 - 49 * gloom; scene.fog.far = 210 - 200 * gloom;
   scene.fog.color.lerpColors(SKY, NIGHT, gloom); scene.background.copy(scene.fog.color);
-  clouds.color.copy(WHITE).lerp(NIGHT, gloom);
+  for (const { m, day } of skies) m.color.copy(day).lerp(NIGHT, gloom);
+  // Petals drifting over the stage
+  if (Math.random() < dt * 7) duel.particles.emit({ x: (Math.random() - 0.5) * 44, y: 2 + Math.random() * 5, z: (Math.random() - 0.5) * 44 }, ['#f7b7cb', '#ffffff', '#fbd5e0'][Math.random() * 3 | 0], { to: new THREE.Vector3(3, -0.7, 1), spread: 0.8, speed: 1.3, life: 4, size: 0.17, grow: 0, shape: 1 });
+  duel.particles.mat.uniforms.gloom.value = gloom;
+  duel.particles.mat.uniforms.zoom.value = renderer.domElement.height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
   $('dark').style.opacity = gloom * 0.55;
+  $('black').style.opacity = mode !== 'menu' && player.has('blackout') ? 1 : 0;
   renderer.render(scene, camera);
 }
 toMenu();
 requestAnimationFrame(frame);
 
-window.duel = { duel, player, enemy, keys, state: () => mode, SPELLS }; // handy in the browser console
+window.duel = { duel, player, enemy, keys, state: () => mode, SPELLS, renderer }; // handy in the browser console

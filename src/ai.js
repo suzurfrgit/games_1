@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPELLS, ELEMENTS, RULES } from './spells.js';
+import { ELEMENTS, RULES, spellOf } from './spells.js';
 import { canSee } from './arena.js';
 
 // The computer opponent. It uses the same moves and rules as the player.
@@ -20,9 +20,9 @@ export class Opponent {
 
     if ((this.think -= dt) <= 0) {
       this.think = level.think;
-      this.sees = canSee(me.chest, foe.chest) && !(me.has('blind') && dist > 8);
+      this.sees = canSee(me.chest, foe.chest) && !(me.has('blind') && dist > 8) && !me.has('blackout');
       if (this.sees) this.seen = foe.chest;
-      this.offset.randomDirection().multiplyScalar(dist * level.error * (me.has('blind') ? 4 : 1));
+      this.offset.randomDirection().multiplyScalar(dist * level.error * (me.has('blackout') ? 8 : me.has('blind') ? 4 : 1));
       if ((this.turn -= level.think) <= 0) { this.side *= -1; this.turn = 1 + Math.random() * 2.5; }
       if (Math.random() < 0.05) me.jump();
       this.dodge();
@@ -38,7 +38,7 @@ export class Opponent {
 
     // Aim ahead of a moving target
     const next = me.casting?.spell;
-    const travel = next?.shape === 'area' ? next.delay : dist / (next?.speed || 30);
+    const travel = (next ? next.cast - me.casting.t : 0) + (next?.shape === 'area' ? next.delay : next?.shape === 'wall' ? 0.3 : dist / (next?.speed || 30));
     me.aim.copy(this.seen).addScaledVector(this.sees ? foe.vel : new THREE.Vector3(), travel * level.lead).add(this.offset);
     const want = Math.atan2(me.aim.x - me.pos.x, me.aim.z - me.pos.z);
     let turn = want - me.yaw;
@@ -58,6 +58,19 @@ export class Opponent {
         if (Math.random() < level.dodge) me.tryDash();
       }
     }
+    for (const w of this.duel.waves) {
+      if (w.owner === me || w.hit) continue;
+      const to = me.pos.clone().sub(w.pos), ahead = to.dot(w.dir), side = to.dot(w.side);
+      if (ahead < 0 || ahead > 9 || Math.abs(side) > w.spell.width / 2 + 0.8 || Math.random() > level.dodge + 0.2) continue;
+      this.escape = w.side.clone().multiplyScalar(side < 0 ? -1 : 1);
+      if (w.spell.tier === 1 && ahead < 3.2) me.jump();
+      else if (ahead < 5 && Math.random() < level.dodge) { me.wish.copy(this.escape); me.tryDash(); }
+    }
+    for (const w of this.duel.walls) {
+      if (w.owner === me) continue;
+      const to = me.pos.clone().sub(w.pos), away = to.dot(w.dir);
+      if (Math.abs(away) < 1.7 && Math.abs(to.dot(w.side)) < w.spell.width / 2 + 0.8) this.escape = w.dir.clone().multiplyScalar(away < 0 ? -1 : 1);
+    }
     this.threat = this.duel.bolts.some((b) => b.owner !== me && b.pos.distanceTo(me.pos) < 14 && b.dir.dot(me.chest.sub(b.pos).normalize()) > 0.97);
     if (this.threat && Math.random() < level.dodge * 0.35) { me.wish.set(Math.cos(me.yaw), 0, -Math.sin(me.yaw)).multiplyScalar(this.side); me.tryDash(); }
   }
@@ -67,12 +80,18 @@ export class Opponent {
     let best = -1, top = 0;
     me.loadout.forEach((s, i) => {
       if (!me.canCast(i)) return;
-      const sp = SPELLS[s.id];
+      const sp = spellOf(s.id, s.element);
       let v = 0;
-      if (sp.type === 'attack') v = this.sees ? { weak: 3, medium: 4, strong: me.mana > 55 ? 4.5 : 1 }[s.id] : 0;
+      if (sp.type === 'attack') {
+        v = { weak: 3, medium: 4, strong: me.mana > 55 ? 4.5 : 1, ignite: foe.has('burn') ? 0 : 4.6, firewall: dist < 14 ? 3.8 : 0, wave1: 3.6, wave2: 4.2, wave3: me.mana > 60 ? 4.6 : 1.5 }[s.id];
+        if (!this.sees || (sp.shape === 'wave' && dist > sp.range - 3)) v = 0;
+        if (sp.cast > 0.4 && foe.has('bind')) v *= 1.8; // a held target can't step aside
+        if (foe.barrier) v *= ELEMENTS[s.element].strong === foe.barrier.element ? 1.5 : 0.8;
+      }
       else if (sp.type === 'curse') v = this.sees && dist < 18 && !foe.has(s.id) ? 4.6 : 0;
       else if (sp.type === 'barrier') v = !me.barrier && (this.threat || this.escape) ? 7 : 0;
       else if (s.id === 'heal') v = me.hp < 60 && !me.has('heal') ? 8 : 0;
+      else if (s.id === 'bloom') v = me.mana < 75 && !me.has('bloom') ? 5 : 0;
       else v = this.sees && !me.has(s.id) && me.mana > 45 ? 4 : 0;
       v *= 0.6 + Math.random() * 0.8;
       if (v > top) { top = v; best = i; }
